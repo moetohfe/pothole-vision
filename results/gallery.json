@@ -1,0 +1,77 @@
+{
+  "images": 53,
+  "train_images": 599,
+  "labeled_potholes": 111,
+  "predicted_potholes": 109,
+  "exact_count_share": 41.5,
+  "severity": {
+    "minor": 27,
+    "moderate": 43,
+    "severe": 39
+  },
+  "picks": [
+    {
+      "file": "hit_27822998_web1_220122-HSL-Potholes_1_jpg.rf.063204ac21181afb600878a7738647ff.jpg",
+      "kind": "hit",
+      "gt": 1,
+      "pred": 1,
+      "mean_conf": 0.918
+    },
+    {
+      "file": "hit_images171_jpg.rf.47816da758de69f7cf91def617cb6898.jpg",
+      "kind": "hit",
+      "gt": 1,
+      "pred": 1,
+      "mean_conf": 0.905
+    },
+    {
+      "file": "hit_images212_jpg.rf.4e8d40dd8a1c85af63a1fb75ce469096.jpg",
+      "kind": "hit",
+      "gt": 1,
+      "pred": 1,
+      "mean_conf": 0.891
+    },
+    {
+      "file": "hit_youtube-100_jpg.rf.1a83684a68f380f96508f34adb5f695a.jpg",
+      "kind": "hit",
+      "gt": 1,
+      "pred": 1,
+      "mean_conf": 0.883
+    },
+    {
+      "file": "hit_images17_jpg.rf.45278a0abb775d0b60363c628a7bba2a.jpg",
+      "kind": "hit",
+      "gt": 1,
+      "pred": 1,
+      "mean_conf": 0.87
+    },
+    {
+      "file": "hit_images274_jpg.rf.61fa7d6f99b7cd69e3e62781880a26d3.jpg",
+      "kind": "hit",
+      "gt": 1,
+      "pred": 1,
+      "mean_conf": 0.861
+    },
+    {
+      "file": "miss_youtube-16_jpg.rf.2f1afdf1526fa69f7082929a36813dff.jpg",
+      "kind": "miss",
+      "gt": 10,
+      "pred": 3,
+      "mean_conf": 0.538
+    },
+    {
+      "file": "miss_youtube-38_jpg.rf.db0583fb8120b6824cdccf7a382a18e9.jpg",
+      "kind": "miss",
+      "gt": 9,
+      "pred": 14,
+      "mean_conf": 0.526
+    },
+    {
+      "file": "miss_images293_jpg.rf.5ac48757a04b7abbc278e65b9ca77302.jpg",
+      "kind": "miss",
+      "gt": 4,
+      "pred": 7,
+      "mean_conf": 0.566
+    }
+  ]
+}

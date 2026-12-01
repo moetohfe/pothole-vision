@@ -1,0 +1,24 @@
+{
+  "box": {
+    "precision": 0.828,
+    "recall": 0.795,
+    "map50": 0.8395,
+    "map50_95": 0.5678
+  },
+  "mask": {
+    "precision": 0.8176,
+    "recall": 0.785,
+    "map50": 0.8291,
+    "map50_95": 0.5005
+  },
+  "speed_ms": {
+    "preprocess": 2.1,
+    "inference": 68.1,
+    "loss": 0.0,
+    "postprocess": 2.8
+  },
+  "imgsz": 512,
+  "model": "YOLO11n-seg",
+  "train_minutes": 91.0,
+  "cpu": "ARMv8 (64-bit) Family 8 Model 1 Revision 201, Qualcomm Technologies Inc"
+}

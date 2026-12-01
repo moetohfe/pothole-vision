@@ -1,0 +1,24 @@
+{
+  "cpu": "ARMv8 (64-bit) Family 8 Model 1 Revision 201, Qualcomm Technologies Inc",
+  "images": 30,
+  "runs": [
+    {
+      "engine": "PyTorch",
+      "imgsz": 512,
+      "ms": 131.0,
+      "fps": 7.6
+    },
+    {
+      "engine": "ONNX Runtime",
+      "imgsz": 512,
+      "ms": 97.3,
+      "fps": 10.3
+    },
+    {
+      "engine": "ONNX Runtime",
+      "imgsz": 320,
+      "ms": 48.8,
+      "fps": 20.5
+    }
+  ]
+}

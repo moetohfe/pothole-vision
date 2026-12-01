@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pothole Vision · Mohammad Tohfe</title>
+<meta name="description" content="A computer vision model that finds and measures potholes in road images and video, grounded in 29,531 Detroit 311 pothole reports.">
+<style>
+/* ===== Design system =====
+   Navy   = brand & emphasis surfaces (hero, footer, key numbers)
+   Teal   = the one accent: links, buttons, highlights, active states
+   Charcoal on white / light gray = reading surfaces
+   Slate  = secondary text, borders, neutral chart marks          */
+:root{
+  --navy:#0B1F3A; --navy-2:#132B4F; --navy-3:#1E3A66; --navy-ink:#C9D6EA;
+  --teal:#0D9488; --teal-2:#0F766E; --teal-3:#14B8A6; --teal-soft:#E6F6F4;
+  --bg:#FFFFFF; --bg-2:#F5F7FA; --surface:#FFFFFF;
+  --line:#E3E8EF; --line-2:#CFD7E2;
+  --text:#1F2933; --text-2:#52606D; --text-3:#7B8794;
+  --slate:#94A3B8;
+  --shadow-1:0 1px 2px rgba(16,24,40,.04),0 1px 3px rgba(16,24,40,.06);
+  --shadow-2:0 4px 8px -2px rgba(16,24,40,.06),0 12px 24px -6px rgba(16,24,40,.10);
+  --shadow-3:0 24px 48px -12px rgba(11,31,58,.28);
+  --display:"Segoe UI Variable Display","SF Pro Display",-apple-system,"Segoe UI",system-ui,sans-serif;
+  --body:"Segoe UI Variable Text","SF Pro Text",-apple-system,"Segoe UI",system-ui,sans-serif;
+  --mono:ui-monospace,"Cascadia Code","SF Mono",Consolas,monospace;
+  --r:14px; --r-sm:10px; --max:1160px;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;overflow-x:clip;scroll-padding-top:76px}
+body{background:var(--bg);color:var(--text);font-family:var(--body);font-size:16px;line-height:1.65;-webkit-font-smoothing:antialiased}
+img{max-width:100%;display:block}
+[hidden]{display:none!important}
+a{color:var(--teal-2);text-decoration:none}
+h1,h2,h3{font-family:var(--display);color:var(--navy);letter-spacing:-.022em;line-height:1.12;text-wrap:balance}
+p{text-wrap:pretty}
+b,strong{color:var(--text);font-weight:600}
+:focus-visible{outline:2px solid var(--teal);outline-offset:3px;border-radius:6px}
+.wrap{max-width:var(--max);margin:0 auto;padding:0 28px;position:relative}
+.mono{font-family:var(--mono)}
+.muted{color:var(--text-3)}
+
+/* type scale */
+.eyebrow{font-family:var(--mono);font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--teal-2);display:inline-flex;align-items:center;gap:10px}
+.eyebrow::before{content:"";width:18px;height:2px;border-radius:2px;background:var(--teal)}
+section{padding:80px 0}
+section.alt{background:var(--bg-2);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.sec-head{max-width:720px;margin-bottom:36px}
+.sec-head h2{font-size:clamp(28px,3.4vw,38px);font-weight:700;margin:12px 0 12px}
+.sec-head p{color:var(--text-2);font-size:17px}
+
+/* components: card, chip, button */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow-1)}
+.chip{font-family:var(--mono);font-size:12px;color:var(--text-2);background:var(--bg-2);border:1px solid var(--line);border-radius:999px;padding:4px 11px;transition:border-color .2s,color .2s}
+.chip:hover{border-color:var(--teal);color:var(--teal-2)}
+.btn{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 18px;border-radius:var(--r-sm);font-family:var(--body);font-weight:600;font-size:15px;line-height:1;border:1px solid transparent;cursor:pointer;transition:background .2s,border-color .2s,color .2s,transform .2s var(--ease),box-shadow .2s}
+.btn svg{width:16px;height:16px;transition:transform .2s var(--ease)}
+.btn:hover svg{transform:translateX(3px)}
+.btn-primary{background:var(--teal);color:#fff;box-shadow:0 1px 2px rgba(13,148,136,.3)}
+.btn-primary:hover{background:var(--teal-2);transform:translateY(-1px);box-shadow:0 6px 16px -6px rgba(13,148,136,.55)}
+.btn-ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.28)}
+.btn-ghost:hover{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.5)}
+.btn-secondary{background:#fff;color:var(--navy);border-color:var(--line-2);box-shadow:var(--shadow-1)}
+.btn-secondary:hover{border-color:var(--teal);color:var(--teal-2)}
+
+/* nav */
+nav{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.86);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid var(--line);transition:box-shadow .2s}
+nav.scrolled{box-shadow:0 6px 20px -12px rgba(16,24,40,.25)}
+nav .wrap{display:flex;align-items:center;justify-content:space-between;height:64px;gap:24px}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:700;font-size:16px;color:var(--navy);letter-spacing:-.01em}
+.brand .mark{width:28px;height:28px;border-radius:8px;background:var(--navy);display:grid;place-items:center}
+.brand .mark i{width:12px;height:8px;border-radius:50%;background:var(--teal-3);box-shadow:0 0 0 3px rgba(20,184,166,.25)}
+.brand small{font-weight:500;color:var(--text-3);font-size:13px;margin-left:2px}
+nav .links{display:flex;gap:4px;font-size:14.5px}
+nav .links a{color:var(--text-2);padding:7px 12px;border-radius:8px;transition:color .2s,background .2s}
+nav .links a:hover{color:var(--navy);background:var(--bg-2)}
+nav .links a.on{color:var(--teal-2);background:var(--teal-soft)}
+nav .btn{height:38px;padding:0 14px;font-size:14px}
+
+/* hero (navy brand band) */
+.hero{background:radial-gradient(900px 480px at 85% -10%,rgba(20,184,166,.18),transparent 60%),linear-gradient(180deg,var(--navy) 0%,#0E2747 100%);color:#fff;padding:76px 0 132px;position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:56px 56px;mask-image:linear-gradient(180deg,#000,transparent 85%);pointer-events:none}
+.hero .eyebrow{color:var(--teal-3)}
+.hero .eyebrow::before{background:var(--teal-3)}
+.hero-grid{display:grid;grid-template-columns:1.08fr .92fr;gap:56px;align-items:center;position:relative}
+.hero h1{color:#fff;font-size:clamp(36px,5vw,56px);font-weight:700;margin:16px 0 18px}
+.hero h1 em{font-style:normal;color:var(--teal-3)}
+.hero .lead{font-size:18px;color:var(--navy-ink);max-width:560px}
+.hero .lead b{color:#fff}
+.hero .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}
+.hero .chip{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14);color:var(--navy-ink)}
+.hero .chip:hover{border-color:var(--teal-3);color:#fff}
+.hero-shot{position:relative;border-radius:18px;overflow:hidden;border:1px solid rgba(255,255,255,.14);box-shadow:var(--shadow-3);background:var(--navy-2)}
+.hero-shot img{width:100%;aspect-ratio:4/3;object-fit:cover}
+.hero-shot .tag{position:absolute;left:14px;bottom:14px;font-family:var(--mono);font-size:12px;background:rgba(11,31,58,.86);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.16);padding:6px 10px;border-radius:8px;color:var(--navy-ink)}
+.hero-shot .tag b{color:var(--teal-3)}
+/* KPI strip overlaps the hero edge */
+.kpi-wrap{margin-top:-84px;position:relative;z-index:2}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-2);overflow:hidden}
+.kpi{padding:24px 26px;border-right:1px solid var(--line);border-radius:0;box-shadow:none;border-top:none;border-bottom:none;border-left:none}
+.kpi:last-child{border-right:none}
+.kpi .v{font-family:var(--display);font-size:clamp(28px,3.2vw,36px);font-weight:700;color:var(--navy);letter-spacing:-.03em;line-height:1.1;font-variant-numeric:tabular-nums}
+.kpi .v small{font-size:.5em;color:var(--teal-2);font-weight:600;margin-left:3px;letter-spacing:0}
+.kpi .l{color:var(--text-2);font-size:13.5px;margin-top:6px;line-height:1.45}
+
+/* problem */
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:16px}
+.fact{padding:22px 24px;position:relative}
+.fact .v{font-family:var(--display);font-size:32px;font-weight:700;letter-spacing:-.03em;color:var(--navy);margin-top:4px}
+.fact p{color:var(--text-2);font-size:15px;margin-top:4px}
+.two{display:grid;grid-template-columns:1.2fr 1fr;gap:16px}
+.chart-card{padding:24px 24px 18px}
+.chart-card h3{font-size:18px;font-weight:650}
+.chart-card .sub{color:var(--text-2);font-size:14px;margin:4px 0 14px}
+.chart{position:relative;width:100%}
+.chart svg{width:100%;height:auto;display:block;overflow:visible}
+.axis text{fill:var(--text-3);font-family:var(--mono);font-size:11px}
+.grid line{stroke:var(--line);stroke-width:1}
+.tip{position:absolute;pointer-events:none;background:var(--navy);border-radius:8px;padding:7px 10px;font-size:13px;color:#fff;opacity:0;transform:translate(-50%,calc(-100% - 10px));transition:opacity .12s;white-space:nowrap;z-index:5;box-shadow:0 8px 24px -8px rgba(11,31,58,.5)}
+.tip .k{color:var(--navy-ink);font-family:var(--mono);font-size:11px;display:block}
+.callout{margin-top:16px;padding:20px 24px;border-left:3px solid var(--teal);background:var(--teal-soft);border-color:#C5EAE5;font-size:16.5px;color:var(--text);box-shadow:none}
+.callout b{color:var(--navy)}
+
+/* approach */
+.steps{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;counter-reset:s}
+.step{padding:20px 18px 18px;display:flex;flex-direction:column;transition:transform .25s var(--ease),box-shadow .25s,border-color .25s}
+.step:hover{transform:translateY(-3px);box-shadow:var(--shadow-2);border-color:var(--line-2)}
+.step::before{counter-increment:s;content:"0" counter(s);font-family:var(--mono);font-size:12px;font-weight:600;color:var(--teal-2);width:30px;height:30px;border-radius:8px;background:var(--teal-soft);display:grid;place-items:center}
+.step h3{font-size:16.5px;margin:14px 0 6px}
+.step p{font-size:14px;color:var(--text-2);line-height:1.55;flex:1}
+.step .t{display:block;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-family:var(--mono);font-size:11.5px;color:var(--text-3)}
+
+/* results */
+.res-grid{display:grid;grid-template-columns:1fr 1.25fr;gap:16px}
+table.m{width:100%;border-collapse:separate;border-spacing:0;font-size:15px;border:1px solid var(--line);border-radius:var(--r-sm);overflow:hidden}
+table.m th,table.m td{text-align:right;padding:11px 14px;border-bottom:1px solid var(--line)}
+table.m tr:last-child td{border-bottom:none}
+table.m th:first-child,table.m td:first-child{text-align:left}
+table.m th{background:var(--bg-2);font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-3);font-weight:600}
+table.m td{font-variant-numeric:tabular-nums;color:var(--text)}
+table.m td:first-child{font-weight:500}
+table.m tbody tr{transition:background .15s}
+table.m tbody tr:hover{background:#FAFBFC}
+.bar-in{display:inline-block;height:6px;border-radius:3px;background:var(--teal);vertical-align:middle;margin-right:10px}
+.glossary{margin-top:16px;display:grid;gap:8px;font-size:13.5px;color:var(--text-2)}
+.glossary b{font-family:var(--mono);font-size:11.5px;color:var(--teal-2);font-weight:600;margin-right:6px;background:var(--teal-soft);padding:1px 6px;border-radius:4px}
+.legend{display:flex;gap:18px;font-size:13px;color:var(--text-2);margin-bottom:6px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.leak{margin-top:16px;padding:28px;display:grid;grid-template-columns:1fr 1.05fr;gap:40px;align-items:center;border-top:3px solid var(--navy)}
+.leak h3{font-size:21px;margin:10px 0 10px}
+.leak p{color:var(--text-2);font-size:15.5px}
+.leak .tag{font-family:var(--mono);font-size:11.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--teal-2);background:var(--teal-soft);padding:4px 9px;border-radius:6px}
+.lrow{display:grid;grid-template-columns:1fr 64px;gap:12px;align-items:center;margin:14px 0 4px}
+.lrow .lab{grid-column:1/-1;font-size:14px;color:var(--text-2)}
+.lrow .lab b{font-weight:600}
+.lrow .v{font-family:var(--display);font-weight:700;font-size:22px;text-align:right;color:var(--navy)}
+.lrow .track{height:12px}
+.lrow:not(.bad) .fill{background:var(--teal)}
+.lrow.bad .fill{background:repeating-linear-gradient(135deg,#B6C2D2 0 6px,#D6DEE8 6px 12px)}
+.lrow.bad .v{color:var(--text-3);text-decoration:line-through;text-decoration-thickness:2px;text-decoration-color:var(--slate)}
+.leak .note{font-size:13px;color:var(--text-3);margin-top:12px}
+
+/* examples */
+.gal{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.shot{overflow:hidden;padding:0;transition:transform .25s var(--ease),box-shadow .25s}
+.shot:hover{transform:translateY(-3px);box-shadow:var(--shadow-2)}
+.shot img{width:100%;aspect-ratio:4/3;object-fit:cover;transition:transform .5s var(--ease)}
+.shot:hover img{transform:scale(1.03)}
+.shot figcaption{padding:12px 16px;font-size:14px;color:var(--text-2);display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line)}
+.shot figcaption .mono{font-size:12px}
+.hit figcaption b{color:var(--teal-2)}
+.miss figcaption b{color:var(--navy)}
+.badge{font-family:var(--mono);font-size:11px;font-weight:600;padding:3px 8px;border-radius:999px;background:var(--bg-2);border:1px solid var(--line);color:var(--text-2)}
+.sevkey{display:flex;gap:10px;flex-wrap:wrap;font-size:13.5px;color:var(--text-2);margin:0 0 18px}
+.sevkey span{background:#fff;border:1px solid var(--line);border-radius:999px;padding:5px 12px 5px 10px}
+.sevkey i{display:inline-block;width:10px;height:10px;border-radius:3px;vertical-align:0;margin-right:7px}
+h3.sub-h{font-size:21px;margin:48px 0 6px}
+p.sub-p{color:var(--text-2);margin-bottom:18px;max-width:700px}
+
+/* speed */
+.speed{padding:8px 26px}
+.srow{display:grid;grid-template-columns:200px 1fr 120px;align-items:center;gap:18px;padding:16px 0;border-bottom:1px solid var(--line)}
+.srow:last-child{border:none}
+.srow .n{font-size:15px;font-weight:600;color:var(--navy)}
+.srow .n span{display:block;font-family:var(--mono);font-size:11.5px;color:var(--text-3);font-weight:400}
+.track{height:10px;background:#EDF1F6;border-radius:6px;overflow:hidden}
+.fill{height:100%;background:var(--navy-3);border-radius:6px;width:0;transition:width 1.1s var(--ease)}
+.srow.best .fill{background:var(--teal)}
+.srow .f{text-align:right;font-family:var(--display);font-weight:700;font-size:20px;color:var(--navy)}
+.srow.best .f{color:var(--teal-2)}
+.srow .f small{font-size:12px;color:var(--text-3);font-weight:500;display:block;font-family:var(--mono)}
+
+/* video */
+.vid-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;align-items:stretch}
+.vid-grid img{border-radius:var(--r);border:1px solid var(--line);width:100%;height:100%;object-fit:cover}
+.vstats{padding:24px;display:grid;gap:14px;align-content:start}
+.vstats .v{font-family:var(--display);font-size:30px;font-weight:700;color:var(--navy)}
+.vstats p{color:var(--text-2);font-size:14px}
+
+/* next */
+.next{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.next .card{padding:24px;transition:transform .25s var(--ease),box-shadow .25s}
+.next .card:hover{transform:translateY(-3px);box-shadow:var(--shadow-2)}
+.next .ico{width:36px;height:36px;border-radius:10px;background:var(--navy);display:grid;place-items:center;margin-bottom:14px}
+.next .ico svg{width:18px;height:18px;stroke:var(--teal-3)}
+.next h3{font-size:17px;margin-bottom:8px}
+.next p{color:var(--text-2);font-size:14.5px}
+.stack-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px;margin-top:28px;padding-top:24px;border-top:1px solid var(--line)}
+.stack{display:flex;flex-wrap:wrap;gap:8px}
+footer{background:var(--navy);color:var(--navy-ink);padding:34px 0;font-size:14px}
+footer .wrap{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
+footer b{color:#fff}
+footer .brand{color:#fff}
+footer .brand .mark{background:var(--navy-3)}
+
+/* motion: content visible by default; animation only adds a short lift */
+.rv{transition:transform .7s var(--ease),opacity .7s}
+.js .rv.pre{opacity:0;transform:translateY(18px)}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}.rv,.step,.shot,.btn,.fill{transition:none}.js .rv.pre{opacity:1;transform:none}}
+
+@media (max-width:980px){
+  .hero-grid,.two,.res-grid,.vid-grid,.leak{grid-template-columns:1fr}
+  .hero-grid{gap:36px}
+  .kpis{grid-template-columns:repeat(2,1fr)}
+  .kpi:nth-child(2){border-right:none}
+  .kpi:nth-child(-n+2){border-bottom:1px solid var(--line)}
+  .steps{grid-template-columns:repeat(2,1fr)}
+  .gal,.next,.facts{grid-template-columns:repeat(2,1fr)}
+  nav .links{display:none}
+}
+@media (max-width:600px){
+  .wrap{padding:0 20px}
+  section{padding:64px 0}
+  .hero{padding:48px 0 112px}
+  .gal,.next,.facts,.steps{grid-template-columns:1fr}
+  .kpi{padding:18px 18px}
+  .srow{grid-template-columns:1fr 100px;gap:10px 14px}
+  .srow .track{grid-column:1/-1;grid-row:2}
+  .leak{padding:22px}
+  .brand small{display:none}
+  .stack-row{flex-direction:column;align-items:flex-start}
+  .facts{gap:10px}
+  .fact{padding:16px 18px;display:flex;align-items:baseline;gap:14px}
+  .fact .v{font-size:24px;min-width:96px;margin:0}
+  .fact p{margin:0;font-size:14px}
+}
+</style>
+</head>
+<body>
+<nav id="nav"><div class="wrap"><a class="brand" href="#top" aria-label="Pothole Vision, back to top"><span class="mark"><i></i></span>Pothole Vision<small>· case study</small></a>
+<div class="links"><a href="#problem">Problem</a><a href="#approach">Approach</a><a href="#results">Results</a><a href="#examples">Examples</a><a href="#speed">Speed</a></div>
+<a class="btn btn-primary" href="#results">See results <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div></nav>
+
+<header class="hero" id="top"><div class="wrap">
+  <div class="hero-grid">
+    <div class="rv">
+      <div class="eyebrow">Computer vision · Case study</div>
+      <h1>Teaching a camera to <em>find potholes</em> before anyone reports them.</h1>
+      <p class="lead">I fine-tuned a YOLO11 segmentation model to outline potholes in road images and video, rate each one by size, and count each pothole once as the camera drives past. The idea came from Detroit's own data: the city closes reports fast, but every one of them depends on a resident noticing and filing it.</p>
+      <div class="actions"><a class="btn btn-primary" href="#results">See the results <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="btn btn-ghost" href="#approach">How it works</a></div>
+      <div class="chips"><span class="chip">Python</span><span class="chip">YOLO11-seg</span><span class="chip">PyTorch</span><span class="chip">OpenCV</span><span class="chip">ONNX Runtime</span><span class="chip">ByteTrack</span><span class="chip">pandas</span></div>
+    </div>
+    <figure class="hero-shot rv" id="heroShot"></figure>
+  </div>
+</div></header>
+<div class="kpi-wrap"><div class="wrap"><div class="kpis rv" id="kpis" role="list"></div></div></div>
+
+<section id="problem"><div class="wrap">
+  <div class="sec-head rv"><div class="eyebrow">01 · The problem</div>
+    <h2>Detroit fixes reported potholes quickly. Finding them is the slow part.</h2>
+    <p id="probLead"></p></div>
+  <div class="facts" id="facts"></div>
+  <div class="two">
+    <div class="card chart-card rv"><h3>Reports pile up in spring</h3><div class="sub" id="seasonSub"></div><div class="chart" id="season"></div></div>
+    <div class="card chart-card rv"><h3>Where residents report them</h3><div class="sub">Each dot is a ~1 km area of Detroit, sized by its number of pothole reports.</div><div class="chart" id="map"></div></div>
+  </div>
+  <div class="card callout rv" id="callout"></div>
+</div></section>
+
+<section id="approach" class="alt"><div class="wrap">
+  <div class="sec-head rv"><div class="eyebrow">02 · Approach</div>
+    <h2>From labeled photos to a model that measures what it sees.</h2>
+    <p>I chose segmentation over plain bounding boxes because an outline tells you how big a pothole is, and size is what decides which one gets fixed first.</p></div>
+  <div class="steps" id="steps"></div>
+</div></section>
+
+<section id="results"><div class="wrap">
+  <div class="sec-head rv"><div class="eyebrow">03 · Results</div>
+    <h2>How well it works on photos it never saw in training.</h2>
+    <p id="resLead"></p></div>
+  <div class="res-grid">
+    <div class="card chart-card rv"><h3>Scores on held-out images</h3><div class="sub">Higher is better; 1.0 is perfect.</div>
+      <table class="m" id="mtable"></table>
+      <div class="glossary">
+        <div><b>Precision</b>When it says “pothole,” how often it is right.</div>
+        <div><b>Recall</b>Of the real potholes, how many it finds.</div>
+        <div><b>mAP50</b>The standard detection score: overall accuracy when an outline must overlap the true pothole by at least 50%.</div>
+      </div>
+    </div>
+    <div class="card chart-card rv"><h3>Learning curve</h3><div class="sub" id="curveSub"></div>
+      <div class="legend"><span><i style="background:var(--teal)"></i>Outline (mask) mAP50</span><span><i style="background:var(--slate)"></i>Box mAP50</span></div>
+      <div class="chart" id="curve"></div></div>
+  </div>
+  <div class="card leak rv" id="leak" hidden></div>
+</div></section>
+
+<section id="examples" class="alt"><div class="wrap">
+  <div class="sec-head rv"><div class="eyebrow">04 · Examples</div>
+    <h2>What the model sees.</h2>
+    <p>Real output on test photos the model never trained on. Every outline and label below was drawn by the model, not by hand.</p></div>
+  <div class="sevkey rv"><span><i style="background:rgb(120,200,250)"></i>Minor: under 0.5% of the frame</span><span><i style="background:rgb(255,170,60)"></i>Moderate: 0.5–2%</span><span><i style="background:rgb(240,70,70)"></i>Severe: over 2%</span></div>
+  <div class="gal" id="hits"></div>
+  <h3 class="sub-h rv">Where it still struggles</h3>
+  <p class="sub-p rv">The photos where its count was furthest from the hand labels. Showing these is part of the work: they point to what more training data should cover.</p>
+  <div class="gal" id="misses"></div>
+</div></section>
+
+<section id="speed"><div class="wrap">
+  <div class="sec-head rv"><div class="eyebrow">05 · Speed</div>
+    <h2 id="speedH">Fast enough to run live.</h2>
+    <p id="speedLead"></p></div>
+  <div class="card speed rv" id="speedRows"></div>
+</div></section>
+
+<section id="video" hidden><div class="wrap">
+  <div class="sec-head rv"><div class="eyebrow">06 · On real road video</div>
+    <h2>Counting each pothole once, not once per frame.</h2>
+    <p>Each detection gets a tracking ID, so a pothole that stays on screen for two seconds is counted once. It has to appear in at least three frames before it counts, which filters out one-frame false alarms.</p></div>
+  <div class="vid-grid" id="vid"></div>
+</div></section>
+
+<section id="next" class="alt"><div class="wrap">
+  <div class="sec-head rv"><div class="eyebrow">What's next</div>
+    <h2>Where I'm taking it.</h2></div>
+  <div class="next">
+    <div class="card rv"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/></svg></div><h3>Map every detection</h3><p>Pair the video with phone GPS so each pothole lands on a map, then compare it against the city's 311 reports to spot the ones nobody has reported.</p></div>
+    <div class="card rv"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="8" width="14" height="10" rx="2"/><circle cx="9.5" cy="13" r="1.4"/><circle cx="14.5" cy="13" r="1.4"/><path d="M12 8V5"/></svg></div><h3>Run it on my robot</h3><p>Deploy the smaller ONNX model on the Raspberry Pi robot I built, so it scans pavement on its own.</p></div>
+    <div class="card rv"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12 12 20 4 12V4h8z"/><circle cx="8.5" cy="8.5" r="1.5"/></svg></div><h3>Train on Michigan roads</h3><p>Label my own Detroit and Dearborn street photos, focusing on the cases above where it struggles: busy roads with many small potholes, and images with text or graphics on top.</p></div>
+  </div>
+  <div class="stack-row"><div class="stack" id="stack"></div>
+  <a class="btn btn-secondary" id="codeBtn" href="#" target="_blank" rel="noopener" hidden>View the code <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+</div></section>
+
+<footer><div class="wrap"><span class="brand"><span class="mark"><i></i></span>Pothole Vision</span><span>Built by <b>Mohammad Tohfe</b> · Data Science, University of Michigan–Dearborn</span><span id="foot"></span></div></footer>
+
+<script>
+const D = /*__DATA__*/null;
+document.documentElement.classList.add('js');
+const $ = s => document.querySelector(s);
+const fmt = n => n.toLocaleString('en-US');
+const pct = v => (v*100).toFixed(1)+'%';
+const NS='http://www.w3.org/2000/svg';
+function el(tag,attrs={},parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e}
+function html(target,s){(typeof target==='string'?$(target):target).innerHTML=s}
+
+/* ---------- hero ---------- */
+const M=D.metrics, G=D.gallery, P=D.potholes;
+if(D.hero) html('#heroShot',`<img src="${D.hero}" alt="Model output: potholes outlined on a road photo"><div class="tag">Model output · <b>${D.heroCaption}</b></div>`);
+const fastest = D.benchmark ? D.benchmark.runs.reduce((a,b)=>a.fps>b.fps?a:b) : null;
+const kp=[
+  {v:M.mask.map50, f:x=>x.toFixed(2), l:'Outline accuracy (mask mAP50) on held-out photos'},
+  {v:M.box.precision*100, f:x=>Math.round(x)+'<small>%</small>', l:'Precision: how often a detection is a real pothole'},
+  {v:M.box.recall*100, f:x=>Math.round(x)+'<small>%</small>', l:'Recall: share of real potholes it finds'},
+  fastest?{v:fastest.fps, f:x=>x.toFixed(1)+'<small>FPS</small>', l:`On a laptop CPU, no GPU (${fastest.engine}, ${fastest.imgsz}px)`}:null
+].filter(Boolean);
+html('#kpis',kp.map((k,i)=>`<div class="kpi" role="listitem"><div class="v" data-count="${k.v}" data-i="${i}">${k.f(k.v)}</div><div class="l">${k.l}</div></div>`).join(''));
+
+/* ---------- problem ---------- */
+if(P){
+  html('#probLead',`Since ${P.first_date.slice(0,4)}, Detroit residents have filed <b>${fmt(P.total_reports)}</b> pothole reports through the city's Improve Detroit app. The city marks them closed in a median of <b>${P.median_days_to_close} days</b>. The real delay comes before that: a pothole only enters the system once someone notices it and takes the time to report it.`);
+  const facts=[
+    [fmt(P.total_reports),'pothole reports filed by residents since '+P.first_date.slice(0,4)],
+    [P.median_days_to_close+' days','median time to close a report once it is filed'],
+    [P.repeat_address_share+'%','of reports come from an address that was reported more than once']];
+  html('#facts',facts.map(f=>`<div class="card fact rv"><div class="v">${f[0]}</div><p>${f[1]}</p></div>`).join(''));
+  html('#seasonSub',`Share of a year's reports filed in each month. February to April alone account for <b>${P.spring_share}%</b>, when freeze and thaw crack the pavement.`);
+  html('#callout',`<b>The takeaway:</b> the bottleneck is detection, not repair. A camera on a bus, garbage truck or city car already drives every street each week. If it could spot potholes on its own, the city would not have to wait for a resident to notice one first.`);
+  seasonChart(); mapChart();
+} else { $('#problem').hidden=true; }
+
+function tipper(box){const t=document.createElement('div');t.className='tip';box.appendChild(t);return{show(x,y,h){t.innerHTML=h;t.style.left=x+'px';t.style.top=y+'px';t.style.opacity=1},hide(){t.style.opacity=0}}}
+
+function seasonChart(){
+  const box=$('#season'), W=560,H=260,m={t:16,r:6,b:26,l:34};
+  const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Share of pothole reports by month'},box);
+  const ks=Object.keys(P.month_share), vs=Object.values(P.month_share), max=Math.ceil(Math.max(...vs)/5)*5;
+  const iw=W-m.l-m.r, ih=H-m.t-m.b, bw=iw/ks.length;
+  const g=el('g',{class:'grid'},svg), ax=el('g',{class:'axis'},svg);
+  for(let v=0;v<=max;v+=5){const y=m.t+ih-(v/max)*ih;el('line',{x1:m.l,x2:W-m.r,y1:y,y2:y},g);el('text',{x:m.l-8,y:y+4,'text-anchor':'end'},ax).textContent=v+'%'}
+  const tip=tipper(box);
+  ks.forEach((k,i)=>{
+    const v=vs[i], h=(v/max)*ih, x=m.l+i*bw+3, y=m.t+ih-h, spring=['Feb','Mar','Apr'].includes(k);
+    const r=el('path',{d:bar(x,m.t+ih,bw-6,0),fill:spring?'#0D9488':'#1E3A66','data-h':h},svg);
+    r.dataset.x=x; r.dataset.w=bw-6; r.dataset.base=m.t+ih;
+    el('text',{x:x+(bw-6)/2,y:H-8,'text-anchor':'middle'},ax).textContent=k;
+    const hit=el('rect',{x:m.l+i*bw,y:m.t,width:bw,height:ih,fill:'transparent'},svg);
+    hit.addEventListener('mousemove',()=>{const bb=box.getBoundingClientRect(),sb=svg.getBoundingClientRect(),s=sb.width/W;tip.show((x+(bw-6)/2)*s,(y)*s,`<span class="k">${k}</span>${v.toFixed(1)}% of reports`)});
+    hit.addEventListener('mouseleave',tip.hide);
+  });
+  box.dataset.anim='bars';
+}
+function bar(x,base,w,h){const r=Math.min(4,w/2,h);if(h<=0)return `M${x},${base}h${w}v0h${-w}z`;return `M${x},${base}V${base-h+r}Q${x},${base-h} ${x+r},${base-h}H${x+w-r}Q${x+w},${base-h} ${x+w},${base-h+r}V${base}Z`}
+function growBars(box){box.querySelectorAll('path[data-h]').forEach((p,i)=>{const H=+p.dataset.h,x=+p.dataset.x,w=+p.dataset.w,b=+p.dataset.base;const t0=performance.now()+i*45;const f=t=>{const k=Math.min(1,Math.max(0,(t-t0)/700)),e=1-Math.pow(1-k,3);p.setAttribute('d',bar(x,b,w,H*e));if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)})}
+
+function mapChart(){
+  const box=$('#map'), W=460,H=300;
+  const pts=P.grid; if(!pts||!pts.length)return;
+  const la=pts.map(p=>p[0]), lo=pts.map(p=>p[1]);
+  const [y0,y1,x0,x1]=[Math.min(...la),Math.max(...la),Math.min(...lo),Math.max(...lo)];
+  const k=Math.cos(42.35*Math.PI/180), sx=(W-30)/((x1-x0)*k), sy=(H-30)/(y1-y0), s=Math.min(sx,sy);
+  const ox=(W-(x1-x0)*k*s)/2, oy=(H-(y1-y0)*s)/2, nmax=Math.max(...pts.map(p=>p[2]));
+  const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Map of pothole report density across Detroit'},box);
+  const tip=tipper(box);
+  [...pts].sort((a,b)=>a[2]-b[2]).forEach((p,i)=>{
+    const cx=ox+(p[1]-x0)*k*s, cy=H-oy-(p[0]-y0)*s, r=1.5+Math.sqrt(p[2]/nmax)*9;
+    const c=el('circle',{cx,cy,r:0,fill:'#1E3A66','fill-opacity':(0.18+0.72*p[2]/nmax).toFixed(2),stroke:'#FFFFFF','stroke-width':1,'data-r':r},svg);
+    c.addEventListener('mousemove',()=>{const sc=svg.getBoundingClientRect().width/W;tip.show(cx*sc,(cy-r)*sc,`<span class="k">${p[0].toFixed(3)}, ${p[1].toFixed(3)}</span>${fmt(p[2])} reports`)});
+    c.addEventListener('mouseleave',tip.hide);
+  });
+  box.dataset.anim='dots';
+}
+function growDots(box){box.querySelectorAll('circle[data-r]').forEach((c,i)=>{setTimeout(()=>{c.style.transition='r .5s';c.setAttribute('r',c.dataset.r)},i*3)})}
+
+/* ---------- approach ---------- */
+const st=[
+  ['Data', D.split
+     ? `${fmt(D.split.train_images)} labeled photos for training and ${fmt(D.split.val_images)} for testing, split by original photo so no picture (or a copy of it) is in both.`
+     : `${fmt(D.dataset.train)} labeled road photos for training and ${fmt(D.dataset.val)} held back for testing, each pothole traced as a polygon.`, D.split ? 'Public dataset · grouped split' : D.dataset.source],
+  ['Model',`Started from YOLO11n-seg pretrained on everyday objects, then fine-tuned it on potholes (transfer learning).`,`${D.metrics.epochs||''} epochs · ${M.imgsz}px`],
+  ['Severity','Measured each outline as a share of the frame and sorted potholes into minor, moderate or severe.','OpenCV · NumPy'],
+  ['Tracking','On video, ByteTrack gives every pothole an ID so each one is counted once.','ByteTrack'],
+  ['Speed','Exported to ONNX and timed every version on a laptop CPU to see what can run live.','ONNX Runtime']];
+html('#steps',st.map(s=>`<div class="card step rv"><h3>${s[0]}</h3><p>${s[1]}</p><span class="t">${s[2]}</span></div>`).join(''));
+
+/* ---------- results ---------- */
+html('#resLead',`Scored on <b>${G.images} test photos</b> from source photos the model never saw in training, containing <b>${G.labeled_potholes}</b> hand-labeled potholes. It's a small, strict test, so treat the scores as a solid baseline with some noise, not a final number.${M.train_minutes?` Training took ${Math.round(M.train_minutes)} minutes on a laptop CPU with no GPU.`:''}`);
+const rows=[['Precision','precision'],['Recall','recall'],['mAP50','map50'],['mAP50-95','map50_95']];
+html('#mtable',`<tr><th>Metric</th><th>Outline</th><th>Box</th></tr>`+rows.map(r=>`<tr><td>${r[0]}</td><td><span class="bar-in" style="width:${Math.round(M.mask[r[1]]*60)}px"></span>${M.mask[r[1]].toFixed(3)}</td><td>${M.box[r[1]].toFixed(3)}</td></tr>`).join(''));
+curveChart();
+function curveChart(){
+  const c=D.curve; if(!c||!c.epoch.length){$('#curve').closest('.card').hidden=true;return}
+  html('#curveSub',`Accuracy on the test photos after each training epoch. Best outline score: <b>${Math.max(...c.mask).toFixed(3)}</b>.`);
+  const box=$('#curve'), W=600,H=270,m={t:12,r:14,b:28,l:36};
+  const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'mAP50 by training epoch'},box);
+  const n=c.epoch.length, iw=W-m.l-m.r, ih=H-m.t-m.b;
+  const X=i=>m.l+(n<2?0:i/(n-1))*iw, Y=v=>m.t+ih-v*ih;
+  const g=el('g',{class:'grid'},svg), ax=el('g',{class:'axis'},svg);
+  for(let v=0;v<=1.0001;v+=.25){el('line',{x1:m.l,x2:W-m.r,y1:Y(v),y2:Y(v)},g);el('text',{x:m.l-8,y:Y(v)+4,'text-anchor':'end'},ax).textContent=v.toFixed(2)}
+  const step=Math.max(1,Math.ceil(n/8));
+  c.epoch.forEach((e,i)=>{if(i%step===0||i===n-1)el('text',{x:X(i),y:H-8,'text-anchor':'middle'},ax).textContent=e});
+  const line=(arr,col)=>{const p=el('path',{d:arr.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+','+Y(v).toFixed(1)).join(''),fill:'none',stroke:col,'stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'},svg);const L=p.getTotalLength();p.style.strokeDasharray=L;p.style.strokeDashoffset=L;p.dataset.len=L;return p};
+  line(c.box,'#94A3B8'); line(c.mask,'#0D9488');
+  const cross=el('line',{y1:m.t,y2:m.t+ih,stroke:'#CFD7E2','stroke-width':1,'stroke-dasharray':'3 3',opacity:0},svg);
+  const dots=[el('circle',{r:4.5,fill:'#94A3B8',stroke:'#FFFFFF','stroke-width':2,opacity:0},svg),el('circle',{r:4.5,fill:'#0D9488',stroke:'#FFFFFF','stroke-width':2,opacity:0},svg)];
+  const tip=tipper(box);
+  const hit=el('rect',{x:m.l,y:m.t,width:iw,height:ih,fill:'transparent'},svg);
+  hit.addEventListener('mousemove',ev=>{const r=svg.getBoundingClientRect(),s=r.width/W,x=(ev.clientX-r.left)/s;const i=Math.max(0,Math.min(n-1,Math.round((x-m.l)/iw*(n-1))));
+    cross.setAttribute('x1',X(i));cross.setAttribute('x2',X(i));cross.setAttribute('opacity',1);
+    [[c.box,dots[0]],[c.mask,dots[1]]].forEach(([a,d])=>{d.setAttribute('cx',X(i));d.setAttribute('cy',Y(a[i]));d.setAttribute('opacity',1)});
+    tip.show(X(i)*s,Y(Math.max(c.mask[i],c.box[i]))*s,`<span class="k">Epoch ${c.epoch[i]}</span>Outline ${c.mask[i].toFixed(3)} · Box ${c.box[i].toFixed(3)}`)});
+  hit.addEventListener('mouseleave',()=>{tip.hide();cross.setAttribute('opacity',0);dots.forEach(d=>d.setAttribute('opacity',0))});
+  // end labels
+  el('text',{x:X(n-1)-4,y:Y(c.mask[n-1])-10,'text-anchor':'end',fill:'#0F766E','font-size':12,'font-weight':600,'font-family':'ui-monospace,Consolas,monospace'},svg).textContent='outline '+c.mask[n-1].toFixed(2);
+  box.dataset.anim='lines';
+}
+function drawLines(box){box.querySelectorAll('path[data-len]').forEach((p,i)=>{p.style.transition=`stroke-dashoffset 1.6s cubic-bezier(.4,0,.2,1) ${i*.2}s`;p.style.strokeDashoffset=0})}
+
+/* ---------- leakage ---------- */
+if(D.split&&D.split.original_split&&D.leaky){
+  const o=D.split.original_split, before=D.leaky.mask.map50, after=M.mask.map50;
+  $('#leak').hidden=false;
+  html('#leak',`<div><span class="tag">What I caught</span><h3>The dataset's own test set was leaking.</h3>
+    <p>The public dataset ships with a ready-made test split, but <b>${o.val_with_copy_in_train} of its ${o.val_images} test photos</b> (${Math.round(o.val_with_copy_in_train/o.val_images*100)}%) had a copy of the same picture in the training set. Scoring on those rewards memorizing, not seeing.</p>
+    <p style="margin-top:10px">I grouped every copy by its original photo and split by group: <b>${D.split.train_sources}</b> source photos for training, <b>${D.split.val_sources}</b> completely different ones for testing. Every number on this page uses the clean split.</p></div>
+    <div><div class="lrow bad"><div class="lab">Publisher's split <b>(copies in both)</b></div><div class="track"><div class="fill" data-w="${(before*100).toFixed(1)}"></div></div><div class="v">${before.toFixed(2)}</div></div>
+    <div class="lrow"><div class="lab">My grouped split <b>(no shared photos)</b></div><div class="track"><div class="fill" data-w="${(after*100).toFixed(1)}"></div></div><div class="v">${after.toFixed(2)}</div></div>
+    <p class="note">Outline accuracy (mask mAP50). Same model and training settings; only the split changed. The first number is inflated, the second is the honest one.</p></div>`);
+}
+
+/* ---------- gallery ---------- */
+const cap=p=>p.kind==='hit'?`<span>Found <b>${p.pred}</b> of ${p.gt}</span><span class="badge">${Math.round(p.mean_conf*100)}% confidence</span>`:`<span>Found <b>${p.pred}</b> of ${p.gt} labeled</span><span class="badge">${p.pred>p.gt?'extra detections':'missed some'}</span>`;
+const fig=p=>`<figure class="card shot rv ${p.kind}"><img loading="lazy" src="${p.src}" alt="Model output on a validation photo"><figcaption>${cap(p)}</figcaption></figure>`;
+html('#hits',G.picks.filter(p=>p.kind==='hit').map(fig).join(''));
+html('#misses',G.picks.filter(p=>p.kind==='miss').map(fig).join(''));
+
+/* ---------- speed ---------- */
+if(D.benchmark&&D.benchmark.runs.length){
+  const B=D.benchmark, mx=Math.max(...B.runs.map(r=>r.fps)), base=B.runs[0];
+  if(fastest.fps<10) html('#speedH','How fast it runs without a GPU.');
+  html('#speedLead',`Median time per image across ${B.images} test photos on my laptop's CPU (${B.cpu}), with no graphics card. Anything above about 10 frames per second is enough to scan a road from a moving car. Exporting to ONNX and shrinking the input made it <b>${(fastest.fps/base.fps).toFixed(1)}× faster</b> than the original PyTorch model.`);
+  html('#speedRows',B.runs.map(r=>`<div class="srow ${r===fastest?'best':''}"><div class="n">${r.engine}<span>${r.imgsz}px input</span></div><div class="track"><div class="fill" data-w="${(r.fps/mx*100).toFixed(1)}"></div></div><div class="f">${r.fps.toFixed(1)} FPS<small>${r.ms} ms / frame</small></div></div>`).join(''));
+} else $('#speed').hidden=true;
+
+/* ---------- video ---------- */
+if(D.videos&&D.videos.length){
+  const v=D.videos[0]; $('#video').hidden=false;
+  html('#vid',`<img src="${v.frame}" alt="Frame from road video with detected potholes"><div class="card vstats"><div><div class="v">${v.unique_potholes}</div><p>unique potholes found in ${v.seconds_of_video} seconds of driving</p></div><div><div class="v">${v.severity.severe} / ${v.severity.moderate} / ${v.severity.minor}</div><p>severe / moderate / minor</p></div><div><div class="v">${v.processing_fps} FPS</div><p>processing speed with tracking on a laptop CPU</p></div></div>`);
+}
+
+html('#stack',['Python','PyTorch','Ultralytics YOLO11','OpenCV','ONNX Runtime','ByteTrack','pandas','NumPy','Streamlit','pytest'].map(s=>`<span class="chip">${s}</span>`).join(''));
+if(D.github){const b=$('#codeBtn');b.href=D.github;b.hidden=false}
+html('#foot',`Results generated ${D.generated}`);
+
+/* ---------- motion ---------- */
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;const t=e.target;t.classList.remove('pre');
+  if(t.dataset.anim==='bars')growBars(t);if(t.dataset.anim==='dots')growDots(t);if(t.dataset.anim==='lines')drawLines(t);
+  if(t.classList.contains('speed')||t.classList.contains('leak'))t.querySelectorAll('.fill').forEach(f=>f.style.width=f.dataset.w+'%');
+  t.querySelectorAll&&t.querySelectorAll('[data-count]').forEach(countUp);
+  io.unobserve(t)}),{threshold:.15});
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+document.querySelectorAll('.rv').forEach(e=>{const r=e.getBoundingClientRect();if(r.top>innerHeight*.9&&!reduce)e.classList.add('pre');io.observe(e)});
+document.querySelectorAll('.chart[data-anim]').forEach(e=>io.observe(e));
+if(reduce){document.querySelectorAll('.chart').forEach(b=>{if(b.dataset.anim==='bars')growBars(b);if(b.dataset.anim==='dots')growDots(b);if(b.dataset.anim==='lines')drawLines(b)});document.querySelectorAll('.fill').forEach(f=>f.style.width=f.dataset.w+'%')}
+function countUp(n){if(reduce||n.dataset.done)return;n.dataset.done=1;const k=kp[+n.dataset.i],end=k.v,t0=performance.now();const f=t=>{const p=Math.min(1,(t-t0)/1100),e=1-Math.pow(1-p,3);n.innerHTML=k.f(end*e);if(p<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
+
+/* ---------- nav: shadow on scroll + active section ---------- */
+const nav=$('#nav'); const onScroll=()=>nav.classList.toggle('scrolled',scrollY>8); addEventListener('scroll',onScroll,{passive:true}); onScroll();
+const navLinks=[...document.querySelectorAll('nav .links a')];
+const spy=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){navLinks.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+e.target.id))}}),{rootMargin:'-45% 0px -50% 0px'});
+navLinks.forEach(a=>{const t=document.querySelector(a.getAttribute('href'));if(t)spy.observe(t)});
+</script>
+</body>
+</html>
